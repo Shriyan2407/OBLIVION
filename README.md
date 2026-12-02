@@ -5,9 +5,12 @@ encryption** (BFV-style, built on Ring-LWE) — encryption that lets a server
 **compute on data it cannot read**. The server stays *oblivious* to the
 underlying values; only the holder of the secret key ever sees plaintext.
 
-> **Status:** in development. Educational project. **Not** hardened against
-> side-channel (timing) attacks, and parameters are chosen for clarity, not
-> certified security levels. Do not use for production.
+> **Status:** working leveled scheme — encrypt, decrypt, homomorphic **add**
+> and **multiply** all implemented from scratch and verified against plaintext
+> arithmetic. Educational: **not** hardened against side-channel (timing)
+> attacks, uses a non-cryptographic RNG for reproducibility, and parameters
+> are chosen for clarity rather than a certified security level. Not for
+> production.
 
 ## Why this exists
 
@@ -18,44 +21,81 @@ ciphertext, and hands back an encrypted result only you can open. The server
 never sees a single plaintext value.
 
 OBLIVION builds this from the math up — the same lattice world as a
-post-quantum KEM, now used for computation instead of key exchange:
+post-quantum KEM, now used for computation instead of key exchange.
 
-- **Python** — the readable reference implementation. Reads close to the math.
-- **Rust** — (later) the performance half for the speed-critical polynomial
-  and NTT arithmetic.
+## What works today
 
-The end goal is a working **leveled** scheme (add *and* a bounded number of
-multiplies, no bootstrapping) plus a phone/web demo of *private aggregation*:
-many users contribute encrypted numbers, the server computes the total, and is
-provably unable to see any individual contribution.
+```python
+import random
+from oblivion.params import DEFAULT
+from oblivion import rlwe, encoding
+
+rng = random.Random(0)
+pk, sk = rlwe.keygen(DEFAULT, rng)
+rlk = rlwe.gen_relin_key(DEFAULT, sk, rng)        # needed for multiplication
+
+a = rlwe.encrypt(DEFAULT, pk, encoding.encode_int(6, DEFAULT), rng)
+b = rlwe.encrypt(DEFAULT, pk, encoding.encode_int(7, DEFAULT), rng)
+
+prod = rlwe.multiply(DEFAULT, a, b, rlk)          # compute on ciphertext
+print(encoding.decode_int(rlwe.decrypt(DEFAULT, sk, prod), DEFAULT))   # -> 42
+```
+
+The server side only ever touches `a`, `b`, and `prod` — all ciphertext.
 
 ## The math, in one paragraph
 
 Everything lives in the ring `R_q = Z_q[X] / (X^n + 1)`. A secret key `s` is a
-small polynomial. A ciphertext is a pair `(c0, c1)` of ring elements whose
-secret combination `c0 + c1·s` equals `delta·m + noise`, where `m` is the
-plaintext, `delta = ⌊q/t⌋` scales it into the high bits, and `noise` is small.
-Decryption divides by `delta` and rounds the noise away. Because `c0 + c1·s` is
-linear in `s`, **adding two ciphertexts adds their plaintexts** — that is
-homomorphic addition, for free. Multiplication is harder (it grows the
-ciphertext and needs *relinearization*) and is the next stage.
+small polynomial. A ciphertext is a pair `(c0, c1)` whose secret combination
+`c0 + c1·s` equals `delta·m + noise`, where `m` is the plaintext,
+`delta = ⌊q/t⌋` scales it into the high bits, and `noise` is small. Decryption
+divides by `delta` and rounds the noise away. **Addition** works because that
+combination is linear. **Multiplication** multiplies the combinations, giving a
+quadratic in `s` (`r0 + r1·s + r2·s²`); we rescale by `t/q` over the integers
+and *relinearize* the `s²` term back to a normal two-part ciphertext using a
+key that encrypts `s²` under a base-`T` decomposition.
 
 ## Layout
 
 ```
 OBLIVION/
-└── python/
-    ├── oblivion/      # params, ring arithmetic, sampling, rlwe (add done; mul to come)
-    └── tests/         # unit tests
+├── python/
+│   ├── oblivion/      # params, ring, sampling, rlwe (add + multiply), encoding
+│   └── tests/         # unit tests (ring, encrypt/decrypt/add, multiply)
+└── examples/          # runnable demos + benchmark
 ```
 
 ## Running it
 
-Python tests (from `python/`):
+Tests (from `python/`):
 
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+Demos (from the repo root):
+
+```bash
+python examples/private_aggregation.py   # a server sums encrypted vectors it can't read
+python examples/encrypted_compute.py     # a weighted sum evaluated entirely under encryption
+python examples/benchmark.py             # timings of the core operations
+```
+
+## Benchmark
+
+Python reference, naive O(n²) ring multiply, `n=256, q≈2^51, t=256`:
+
+| operation        | time     |
+|------------------|----------|
+| keygen           | ~9 ms    |
+| relin keygen     | ~51 ms   |
+| encrypt          | ~20 ms   |
+| decrypt          | ~8 ms    |
+| add              | ~0.04 ms |
+| multiply + relin | ~101 ms  |
+
+The NTT stage (next) replaces the O(n²) multiply with an O(n log n) one and is
+where these numbers, and the eventual Rust port, get their speedup.
 
 ## Roadmap
 
@@ -63,20 +103,24 @@ python -m unittest discover -s tests -v
 - [x] Ring arithmetic in R_q (negacyclic, naive reference multiply)
 - [x] RLWE keygen + public-key encryption + decryption (BFV-style)
 - [x] Homomorphic addition  (`Dec(E(a) + E(b)) == a + b`)
-- [ ] Homomorphic multiplication + relinearization  ← *the hard core*
-- [ ] NTT speedup + batching (CRT slot packing)
-- [ ] Noise-budget analysis + honest parameter selection
-- [ ] App: private-aggregation web demo (runs on a phone)
+- [x] Homomorphic multiplication + relinearization  (`Dec(E(a)·E(b)) == a·b`)
+- [x] Integer/vector encoding + runnable demos + benchmark
+- [ ] NTT speedup (O(n log n) multiply) + batching (CRT slot packing)
+- [ ] Noise-budget tracking + honest parameter / depth selection
+- [ ] App: private-aggregation web demo (runs on a phone). *Note: a faithful
+      demo must encrypt in the browser (client-side), so this is a real
+      front-end crypto port, not a thin server wrapper — scoped deliberately.*
 - [ ] (stretch) differential privacy on the output + threshold decryption
 - [ ] (research stretch) a bootstrapping experiment
+- [ ] Rust port of the hot path + Python-vs-Rust benchmark
 
 ## Correctness strategy
 
-Each layer is checked against a transparent reference: the NTT multiply (later)
-against the naive multiply; encryption against a decryption round-trip across
-many random keys and messages; homomorphic operations against the same
-operation done in the clear. "Encrypt → compute on ciphertext → decrypt equals
-compute-in-the-clear" is the claim that earns trust.
+Every layer is checked against a transparent reference: homomorphic operations
+against the same operation done in the clear (`Dec(op(E(a),E(b))) == op(a,b)`),
+across constant and full random messages. The NTT multiply (later) will be
+checked against the naive multiply. "Encrypt → compute on ciphertext → decrypt
+equals compute-in-the-clear" is the claim that earns trust.
 
 ## References
 
