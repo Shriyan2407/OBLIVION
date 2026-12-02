@@ -43,6 +43,20 @@ print(encoding.decode_int(rlwe.decrypt(DEFAULT, sk, prod), DEFAULT))   # -> 42
 
 The server side only ever touches `a`, `b`, and `prod` — all ciphertext.
 
+## Web demo (runs on a phone)
+
+`web/` is a self-contained page where encryption happens **in the browser**:
+each participant's values are encrypted on-device, the "server" only ever
+receives and adds ciphertext, and only the key holder decrypts the total. Open
+`web/index.html` through any static server, e.g.:
+
+```bash
+cd web && python -m http.server 8000   # then visit http://localhost:8000
+```
+
+The browser crypto (`web/oblivion.js`) is addition-only BFV and is Node-tested
+(roundtrip, homomorphic add, and aggregation of up to 50 ciphertexts).
+
 ## The math, in one paragraph
 
 Everything lives in the ring `R_q = Z_q[X] / (X^n + 1)`. A secret key `s` is a
@@ -121,11 +135,12 @@ assumed.
 - [x] Homomorphic multiplication + relinearization  (`Dec(E(a)·E(b)) == a·b`)
 - [x] Integer/vector encoding + runnable demos + benchmark
 - [x] NTT fast multiply — full negacyclic, verified against the naive reference
+- [x] App: private-aggregation web demo that **runs on a phone** — real BFV
+      encryption client-side in the browser (`web/`), so the server only ever
+      sees ciphertext. Addition-only (all aggregation needs); a deliberate,
+      faithful front-end port, not a thin server wrapper.
 - [ ] Wire the NTT into encrypt / keygen / relinearize for the live speedup + batching (CRT slot packing)
 - [ ] Noise-budget tracking + honest parameter / depth selection
-- [ ] App: private-aggregation web demo (runs on a phone). *Note: a faithful
-      demo must encrypt in the browser (client-side), so this is a real
-      front-end crypto port, not a thin server wrapper — scoped deliberately.*
 - [ ] (stretch) differential privacy on the output + threshold decryption
 - [ ] (research stretch) a bootstrapping experiment
 - [ ] Rust port of the hot path + Python-vs-Rust benchmark
