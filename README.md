@@ -105,7 +105,8 @@ where these numbers, and the eventual Rust port, get their speedup.
 - [x] Homomorphic addition  (`Dec(E(a) + E(b)) == a + b`)
 - [x] Homomorphic multiplication + relinearization  (`Dec(E(a)·E(b)) == a·b`)
 - [x] Integer/vector encoding + runnable demos + benchmark
-- [ ] NTT speedup (O(n log n) multiply) + batching (CRT slot packing)
+- [x] NTT fast multiply — full negacyclic, verified against the naive reference
+- [ ] Wire the NTT into encrypt / keygen / relinearize for the live speedup + batching (CRT slot packing)
 - [ ] Noise-budget tracking + honest parameter / depth selection
 - [ ] App: private-aggregation web demo (runs on a phone). *Note: a faithful
       demo must encrypt in the browser (client-side), so this is a real
