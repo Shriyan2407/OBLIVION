@@ -29,8 +29,9 @@ class Params:
 
 # Default educational parameter set.
 #
-# q = 1004535809 = 479 * 2^21 + 1 is a well-known NTT prime. Since 2^21 is a
-# multiple of 2n = 512, we have q = 1 mod 2n, which the NTT stage will need.
-# With t = 256 the noise budget (delta ~ 3.9 million) is enormous, so many
-# additions decrypt correctly -- clarity over tightness, for now.
-DEFAULT = Params(n=256, q=1004535809, t=256)
+# q = 1125899906844161 is a 51-bit prime with q = 1 (mod 2n), 2n = 512, so the
+# later NTT stage can reuse it. The large modulus gives a big noise budget
+# (delta ~ 2^43), which is what makes homomorphic *multiplication* decrypt
+# correctly: a product roughly squares the ciphertext noise, so leveled FHE
+# needs far more headroom than addition alone.
+DEFAULT = Params(n=256, q=1125899906844161, t=256)
