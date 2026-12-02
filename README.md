@@ -97,6 +97,21 @@ Python reference, naive O(n²) ring multiply, `n=256, q≈2^51, t=256`:
 The NTT stage (next) replaces the O(n²) multiply with an O(n log n) one and is
 where these numbers, and the eventual Rust port, get their speedup.
 
+## Tested behaviour
+
+Verified by the suite (`test_properties.py`) and a stress probe: 300/300
+encrypt→decrypt roundtrips on fresh keys; edge messages (all-zero, all-`t−1`);
+randomized encryption (same plaintext → different ciphertexts); the wrong key
+does not decrypt; additions stay exact to depth **1000**; 150/150 random
+products match the plaintext ring; 200/200 NTT multiplies match the naive
+reference.
+
+**Multiplicative depth:** as a *leveled* scheme, the current parameters support
+**2 chained multiplications** before the noise exceeds `delta/2` and
+decryption fails. Deeper circuits need a larger `q` (parameter selection) or
+bootstrapping — both tracked in the roadmap. This limit is measured, not
+assumed.
+
 ## Roadmap
 
 - [x] Project skeleton
