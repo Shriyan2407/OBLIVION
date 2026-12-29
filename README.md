@@ -76,7 +76,9 @@ OBLIVION/
 ├── python/
 │   ├── oblivion/      # params, ring, sampling, rlwe (add + multiply), encoding
 │   └── tests/         # unit tests (ring, encrypt/decrypt/add, multiply)
-└── examples/          # runnable demos + benchmark
+├── examples/          # runnable demos + benchmark
+├── web/               # in-browser private-aggregation demo
+└── research/          # papers, figures and reproduction scripts
 ```
 
 ## Running it
@@ -125,6 +127,25 @@ reference.
 decryption fails. Deeper circuits need a larger `q` (parameter selection) or
 bootstrapping — both tracked in the roadmap. This limit is measured, not
 assumed.
+
+## Research
+
+[`research/`](research) holds papers on OBLIVION as a post-quantum scheme for
+private aggregation, with their figures and the scripts that reproduce the
+numbers:
+
+- [Post-quantum research paper](research/papers/oblivion-post-quantum-paper.pdf)
+  (16 pages; a [10-page version](research/papers/oblivion-post-quantum-paper-10-pages.pdf)
+  is also there)
+- [The Mathematics of OBLIVION](research/papers/oblivion-mathematics.pdf), a
+  full illustrated treatment of every equation
+- [OBLIVION explained simply](research/guide/oblivion-explained-simply.html), a
+  plain-language guide
+
+Headline: the same code at `n = 4096` with a 100-bit `q` (OBLIVION-PQ) supports
+four chained multiplications, and the cheapest known attack is estimated at
+2^137 classical and 2^130 quantum operations. The released `n = 256` profile
+stays educational (at most about 2^41).
 
 ## Roadmap
 

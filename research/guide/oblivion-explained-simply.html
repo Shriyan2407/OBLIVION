@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OBLIVION explained simply</title>
+<meta name="description" content="A plain-language guide to OBLIVION, a from-scratch homomorphic encryption project: what it does, how the maths works, what was measured, how secure it is, and what comes next.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#f1f1ec);--dim:light-dark(#55554f,#a9a9a2);--con:light-dark(#d8d8d4,#2b2b29);--con2:light-dark(#efefed,#222220);--line:light-dark(#111111,#f1f1ec);--yel:#ffe600;--grey:light-dark(#8d8d86,#6d6d67)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:500;line-height:1.08;margin:0}
+h2{font-size:clamp(28px,3.4vw,42px);max-width:24ch;margin-bottom:18px}
+h3{font-size:21px;margin:30px 0 10px}
+p,li{max-width:70ch}
+p{margin:0 0 14px}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+.band{padding-block:clamp(36px,5vw,72px);padding-inline:max(5vw,16px)}
+.in{max-width:1180px;margin:0 auto}
+.lead{color:var(--dim);font-size:18.5px}
+.kicker{color:var(--dim);font-size:15px;margin-bottom:8px}
+.alt{background:var(--con2)}
+.dark{background:var(--ink);color:var(--bg)}
+.dark .kicker,.dark .lead{color:light-dark(#bdbdb6,#5a5a54)}
+.box{border-left:4px solid var(--line);padding:6px 0 6px 18px;margin:22px 0;max-width:72ch}
+.box p:last-child{margin:0}
+button{font:inherit}
+.btn{min-height:46px;padding:0 18px;border:0;background:var(--ink);color:var(--bg);cursor:pointer;font-weight:700}
+.btn.sec{background:transparent;color:var(--ink);border:1px solid var(--ink);font-weight:500}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.scroll{overflow-x:auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+@media(max-width:780px){.two{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>
+.proto{margin:30px 0 0;max-width:900px}
+.proto svg{width:100%;height:auto;display:block;font-family:"Hanken Grotesk",system-ui,sans-serif}
+.proto figcaption{font-size:14px;color:var(--dim);margin-top:8px;max-width:70ch}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:18px;align-items:center;padding:12px max(5vw,16px)}
+.top b{flex:none;letter-spacing:.02em}
+.top nav{display:flex;gap:16px;overflow-x:auto;white-space:nowrap;font-size:15px;scrollbar-width:thin}
+.top nav a{flex:none}
+</style>
+<header class="top"><b>OBLIVION</b><nav aria-label="Sections">
+ <a href="#idea">The idea</a><a href="#maths">The maths</a><a href="#lock">Locking</a><a href="#compute">Computing</a><a href="#noise">Noise</a><a href="#speed">Speed</a><a href="#tests">Testing</a><a href="#security">Security</a><a href="#privacy">Privacy</a><a href="#compare">Compared</a><a href="#next">Next</a><a href="#words">Glossary</a><a href="#sources">Sources</a>
+</nav></header>
+
+<style>
+.hero .in{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:start}
+.hero h1{font-size:clamp(32px,3.7vw,46px);margin-bottom:18px}
+.facts{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
+.facts li{padding:10px 0;border-bottom:1px solid var(--con);font-size:16px}
+@media(max-width:880px){.hero .in{grid-template-columns:minmax(0,1fr)}}
+.demo{background:var(--con);padding:clamp(16px,2.4vw,26px)}
+.demo h4{font-size:15px;margin:0 0 10px}
+.lanes{display:grid;grid-template-columns:minmax(0,1.35fr) 28px minmax(0,1fr) 28px minmax(0,1fr)}
+.lane{background:var(--bg);padding:14px;display:flex;flex-direction:column;gap:8px}
+.arrow{display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--dim)}
+.who{font-size:13px;color:var(--dim)}
+.qh,.row{display:grid;grid-template-columns:54px repeat(3,minmax(0,1fr));gap:6px;align-items:center}
+.qh span{font-size:13px;color:var(--dim);line-height:1.2}
+.row .nm{font-size:14px}
+.row input{width:100%;height:40px;font:16px "Hanken Grotesk",system-ui,sans-serif;text-align:center;border:1px solid var(--grey);background:var(--bg);color:var(--ink)}
+.lk{grid-column:2/5;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:40px}
+.cipher{font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--dim);overflow-wrap:anywhere;flex:1;min-height:120px;white-space:pre-line}
+.total{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.total div{text-align:center;padding:10px 4px;border:1px solid var(--grey)}
+.total b{display:block;font-size:30px;line-height:1.1}
+.total span{font-size:12.5px;color:var(--dim);line-height:1.2;display:block}
+.total.open div{background:var(--yel);border-color:var(--yel);color:#111}
+.total.open span{color:#333}
+.say{font-size:15px;min-height:48px;margin:14px 0 12px}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.note{font-size:13px;color:var(--dim);margin:12px 0 0}
+.ok{font-size:14px;font-weight:700}
+@media(max-width:700px){.lanes{grid-template-columns:minmax(0,1fr)}.arrow{transform:rotate(90deg);height:28px}}
+</style>
+<section class="band hero"><div class="in">
+ <div>
+  <p class="kicker">A plain-language guide to the whole project</p>
+  <h1>OBLIVION lets a server add up everyone's answers without seeing any of them</h1>
+  <p class="lead">OBLIVION is a homomorphic encryption library that Shriyan Bohra wrote from scratch in Python. "Homomorphic" means a computer can do maths on locked data and get a locked answer, without ever unlocking anything in between.</p>
+  <ul class="facts">
+   <li>Answers are locked on each person's own device.</li>
+   <li>The server adds the locked answers together.</li>
+   <li>One key holder unlocks only the final total.</li>
+  </ul>
+ </div>
+ <div class="demo" aria-label="Live demo">
+  <div class="lanes">
+   <div class="lane"><h4>On each phone</h4>
+    <div class="qh"><span></span><span>Cups of tea</span><span>Hours online</span><span>Class rating</span></div>
+    <div id="users"></div></div>
+   <div class="arrow" aria-hidden="true">→</div>
+   <div class="lane"><h4>On the server</h4><div class="who" id="srvWho">Waiting for locked answers</div><div class="cipher" id="srv">Nothing yet.</div></div>
+   <div class="arrow" aria-hidden="true">→</div>
+   <div class="lane"><h4>Key holder</h4><div class="who">Sees only the totals</div><div class="total" id="tot"></div><div class="ok" id="chk"></div></div>
+  </div>
+  <p class="say" id="say">Five people answer three questions. Change any answer, then lock them.</p>
+  <div class="ctrl"><button class="btn" id="go" type="button">Lock each answer on its phone</button><button class="btn sec" id="again" type="button">Start again</button></div>
+  <p class="note">Sample names and answers. The locking is real: this page runs OBLIVION's own browser code (ring size 128, add-only). Learning-grade settings, not for real secrets.</p>
+ </div>
+</div></section>
+
+<style>
+.pair{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,40px);margin-top:26px}
+.pair h3{margin-top:0}
+.pair p{font-size:16px;opacity:.88}
+.pair .win h3{font-weight:700;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+@media(max-width:780px){.pair{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band dark" id="idea"><div class="in">
+ <p class="kicker">Part 1 · The big idea</p>
+ <h2>Normal encryption protects data until you need to use it</h2>
+ <p class="lead">With ordinary encryption, data is safe while it is stored or sent. But to calculate anything, the server must unlock it first, and in that moment it can see everything. Homomorphic encryption removes that moment.</p>
+ <div class="pair">
+  <div><h3>Collect everything</h3><p>The app stores every person's raw answers. It gets its statistics, but the stored data can leak, be sold or be used to track people.</p></div>
+  <div><h3>Stay blind</h3><p>The app collects nothing. People stay private, but nobody learns anything useful.</p></div>
+  <div class="win"><h3>Compute while locked</h3><p>The app gets the total it needs and never holds one readable answer. This is what OBLIVION does.</p></div>
+ </div>
+ <div class="box" style="border-color:var(--bg)"><p><b>An everyday picture.</b> Imagine glass boxes with a special lock. Anyone can drop a number in and snap the lock shut. Put two locked boxes together and you get one locked box holding the sum. Only the person with the key can open a box, and they only ever open the last one.</p></div>
+</div></section>
+
+<style>
+.ring{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.ring span{width:64px;height:64px;display:grid;place-items:center;border:2px solid var(--line);font-size:24px;font-weight:700}
+.ring span small{display:block;font-size:11px;font-weight:400;color:var(--dim);line-height:1}
+.eq{font-size:17px;background:var(--con2);padding:14px 16px;margin:10px 0;max-width:70ch}
+.eq div{padding:2px 0}
+</style>
+<section class="band" id="maths"><div class="in">
+ <p class="kicker">Part 2 · The maths ingredients</p>
+ <h2>Four simple ideas build the whole lock</h2>
+ <div class="two">
+  <div>
+   <h3>1. Clock arithmetic</h3>
+   <p>On a clock, 10 o'clock plus 5 hours is 3 o'clock: numbers wrap around at 12. OBLIVION does the same with a huge "clock" of about 1.1 quadrillion hours. That number, called <b>q</b>, is 1,125,899,906,844,161, a 51-bit prime.</p>
+   <p>The message uses a small clock of 256, called <b>t</b>. So every value OBLIVION locks is a number from 0 to 255, like one byte.</p>
+   <h3>2. Rows of numbers instead of single numbers</h3>
+   <p>OBLIVION never works on one number at a time. It works on a row of 256 numbers, which mathematicians call a polynomial. A whole row is added or multiplied in one go.</p>
+   <p>Rows have one twist. When multiplication pushes a number off the end of the row, it comes back at the start with its sign flipped. Try it on a short row of four:</p>
+   <div class="ring" id="toy" aria-live="polite"></div>
+   <div class="ctrl"><button class="btn" id="shift" type="button">Multiply by X</button><button class="btn sec" id="toyReset" type="button">Reset</button></div>
+   <p class="note">Each press shifts the row one step right; the number that falls off the end returns at the front as its negative. OBLIVION's rows are 256 long instead of 4.</p>
+  </div>
+  <div>
+   <h3>3. Equations with small mistakes</h3>
+   <p>Here is a secret pair of numbers and two clues about it:</p>
+   <div class="eq"><div>3 × a + 5 × b = 31</div><div>2 × a + 1 × b = 9</div></div>
+   <p>Anyone can solve that: a = 2 and b = 5. Now add a small random mistake to each answer:</p>
+   <div class="eq"><div>3 × a + 5 × b = 32</div><div>2 × a + 1 × b = 8</div></div>
+   <p>Solve these and you get a = 8/7 and b = 40/7, which are nonsense. With hundreds of unknowns, clock arithmetic and tiny mistakes everywhere, no known method, even on a quantum computer, can find the secret in reasonable time if the sizes are chosen well.</p>
+   <p>This puzzle is called <b>Learning With Errors (LWE)</b>. The version on rows of numbers is <b>Ring-LWE</b>. It is the same family of maths behind ML-KEM, the post-quantum encryption standard NIST published in 2024.</p>
+   <h3>4. The secret is tiny, the mistakes are tiny</h3>
+   <p>OBLIVION's secret key is a row of 256 numbers, each −1, 0 or 1. The deliberate mistakes, called <b>noise</b>, are numbers between −2 and 2. Keeping them small is what lets the key holder remove them later.</p>
+  </div>
+ </div>
+</div></section>
+
+<style>
+.floors{display:grid;grid-template-columns:repeat(51,minmax(0,1fr));height:46px;border:2px solid var(--line);margin:14px 0 6px;max-width:760px}
+.floors i{display:block;border-right:1px solid var(--bg)}
+.flegend{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);max-width:760px}
+.rd{margin-top:22px;background:var(--bg);padding:18px;max-width:760px}
+.rtrack{position:relative;height:56px;background:var(--con2);margin:16px 0 8px}
+.rtrack .mid{position:absolute;top:0;bottom:0;left:50%;border-left:2px dashed var(--ink)}
+.rtrack .mk{position:absolute;top:8px;bottom:8px;width:6px;margin-left:-3px;background:var(--ink)}
+.rlab{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
+.rd input[type=range]{width:100%;height:44px;accent-color:var(--ink)}
+.res{font-size:18px;font-weight:700;margin-top:6px}
+.res.bad{text-decoration:underline;text-decoration-thickness:3px}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.presets .btn{min-height:44px;font-size:14px}
+</style>
+<section class="band alt" id="lock"><div class="in">
+ <p class="kicker">Part 3 · Locking and unlocking</p>
+ <h2>The message sits on the top floor; the noise stays in the basement</h2>
+ <div class="two">
+  <div>
+   <h3>Making the keys</h3>
+   <p>The key holder picks the tiny secret row <b>s</b>. They then publish a public key: a random row <b>a</b>, plus <b>a × s</b> hidden under noise. Because of the "equations with mistakes" puzzle, nobody can get <b>s</b> back from the public key.</p>
+   <h3>Locking a message</h3>
+   <p>To lock a value, OBLIVION first multiplies it by a big scale, <b>Δ</b>, about 2<sup>42</sup>. That lifts the message into the top 8 bits of each 51-bit number. Then it mixes in the public key, a fresh random row and more noise. The result, the ciphertext, is two rows of 256 big numbers.</p>
+   <h3>Unlocking</h3>
+   <p>The key holder combines the two rows with the secret <b>s</b>. Almost everything cancels, leaving <b>Δ × message + noise</b>. Dividing by Δ and rounding to the nearest whole number throws the noise away and returns the message.</p>
+  </div>
+  <div>
+   <p style="margin-top:30px"><b>Inside one 51-bit number</b></p>
+   <div class="floors" id="floors" aria-hidden="true"></div>
+   <div class="flegend"><span>bit 0: noise lives here</span><span>bits 43 to 50: the message</span></div>
+   <p class="note">Black: the message. Grey: noise right after locking (about 6 bits). The gap between them is the room the noise has to grow.</p>
+   <div class="rd">
+    <p style="margin:0"><b>Try it: how much noise can rounding survive?</b> The message is 7. Move the slider to add noise.</p>
+    <div class="rtrack"><div class="mid"></div><div class="mk" id="mk"></div></div>
+    <div class="rlab"><span>exactly 7</span><span>halfway</span><span>8</span></div>
+    <input type="range" id="nz" min="0" max="50" step="0.1" value="6" aria-label="Noise size in bits">
+    <div id="nzt" class="note" style="margin-top:0"></div>
+    <div class="res" id="rd"></div>
+    <div class="presets"><button class="btn sec" type="button" data-b="5.98">Fresh</button><button class="btn sec" type="button" data-b="21.81">1 multiply</button><button class="btn sec" type="button" data-b="35.73">2 multiplies</button><button class="btn sec" type="button" data-b="49">3 multiplies</button></div>
+   </div>
+  </div>
+ </div>
+</div></section>
+
+<style>
+.steps{list-style:none;padding:0;margin:26px 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--line);border:2px solid var(--line)}
+.steps li{background:var(--bg);padding:20px}
+.steps b{display:block;font-size:42px;line-height:1;font-weight:500;margin-bottom:12px}
+.steps h4{font-size:18px;margin:0 0 8px}
+.steps p{font-size:15.5px;color:var(--dim);margin:0}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.steps{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="compute"><div class="in">
+ <p class="kicker">Part 4 · Computing on locked data</p>
+ <h2>Adding is easy; multiplying needs a helper key</h2>
+ <div class="two">
+  <div>
+   <h3>Adding locked values</h3>
+   <p>To add two locked values, OBLIVION simply adds their rows, number by number. The messages add up, and so do the noises. A thousand additions take about 0.04 ms each and barely use any noise room. That is why private totals work so well.</p>
+   <h3>Multiplying locked values</h3>
+   <p>Multiplying is harder. Multiply two locked values and the result needs <b>s × s</b> to unlock instead of <b>s</b>, and it comes out in three rows instead of two. The scale also doubles up, from Δ to Δ × Δ.</p>
+  </div>
+  <div>
+   <h3>How OBLIVION fixes the result</h3>
+   <p>First it does the multiplication with exact whole numbers, which reach about 2<sup>103</sup> in size, and scales the answer back down to Δ. Python handles numbers of any size, which keeps this step exact.</p>
+   <p>Then a public "relinearization key", made from <b>s × s</b> hidden under noise, folds the three rows back into two. To keep the extra noise small, the third row is cut into 4 chunks of 16 bits each before it is folded in.</p>
+  </div>
+ </div>
+ <ol class="steps">
+  <li><b>1</b><h4>Multiply</h4><p>Combine the two ciphertexts exactly, giving three rows.</p></li>
+  <li><b>2</b><h4>Scale down</h4><p>Divide by about Δ and round, so the message is back at the right height.</p></li>
+  <li><b>3</b><h4>Cut into chunks</h4><p>Split the third row into four 16-bit pieces.</p></li>
+  <li><b>4</b><h4>Fold back</h4><p>Use the helper key to turn three rows into a normal two-row ciphertext.</p></li>
+ </ol>
+ <p style="margin-top:20px">A small example that runs in the repository: the server works out 4 × 5 + 7 × 3 + 9 × 2 on locked values, and the key holder unlocks 59, the right answer.</p>
+</div></section>
+
+<style>
+.meter{margin-top:24px;display:grid;gap:12px;max-width:980px}
+.mrow{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) 7em;gap:14px;align-items:center}
+.track{position:relative;height:30px;background:var(--con)}
+.fill{height:100%;background:var(--grey)}
+.fill.bad{background:var(--ink)}
+.lim{position:absolute;top:-8px;bottom:-8px;border-left:2px dashed var(--ink)}
+.mrow .v{font-weight:700;font-size:15.5px}
+.mrow .v small{display:block;font-weight:400;color:var(--dim);font-size:13px}
+@media(max-width:600px){.mrow{grid-template-columns:minmax(0,1fr) 6em}.mrow .track{grid-column:1/3;grid-row:2}}
+</style>
+<section class="band alt" id="noise"><div class="in">
+ <p class="kicker">Part 5 · The noise budget</p>
+ <h2>Two multiplications work; the third always fails</h2>
+ <p class="lead">Every operation adds noise. Decryption works while the noise stays under half of Δ, which is 2<sup>41</sup>. These are measured worst cases over 10 test runs.</p>
+ <div class="meter" id="meter"></div>
+ <p class="note">Dashed line: the 2<sup>41</sup> limit. Bars are on a log scale, so each step to the right means the noise doubled.</p>
+ <div class="two" style="margin-top:24px">
+  <div><p>Each multiplication adds about 14 to 16 bits of noise, which means it multiplies the noise by roughly 16,000 to 65,000. After two, the noise is at 2<sup>35.7</sup>, still about 5 bits under the limit. The third pushes it to 2<sup>49</sup>, and all 10 runs decrypt to garbage.</p></div>
+  <div><p>A scheme with a fixed number of multiplication levels is called <b>leveled</b>. Going past the limit needs either much bigger numbers or a trick called <b>bootstrapping</b>, which refreshes the noise by running the unlock step while still locked. OBLIVION does not do bootstrapping yet.</p></div>
+ </div>
+ <div class="box"><p><b>An honest detail.</b> The textbook worst-case formula from the original BFV paper only guarantees one multiplication at these settings. Two work in practice because real noise is much smaller than the worst case. Recent attacks target exactly this kind of "works in practice, not proven" setting (Part 8).</p></div>
+</div></section>
+
+<style>
+.bars{display:grid;gap:10px;margin-top:20px;max-width:900px}
+.bar{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:12px;align-items:center;font-size:15.5px}
+.bar .t{position:relative;height:28px}
+.bar .t i{display:block;height:100%;background:var(--grey)}
+.bar .t i.k{background:var(--ink)}
+.bar .t span{position:absolute;top:3px;font-weight:700;padding-left:8px;white-space:nowrap}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="speed"><div class="in">
+ <p class="kicker">Part 6 · Speed</p>
+ <h2>One locked multiplication takes 99 ms, and most of it can be cut</h2>
+ <p class="lead">Measured on one core of a 2.1 GHz Intel Xeon, pure Python, on 28 December 2026.</p>
+ <div class="bars" id="ops"></div>
+ <div class="two" style="margin-top:28px">
+  <div>
+   <h3>Where the time goes</h3>
+   <p>Inside one multiplication, the exact multiply and scale-down take 28.5 ms. Folding the three rows back into two takes 73.6 ms, because it multiplies eight pairs of rows the slow, direct way.</p>
+   <p>Multiplying two rows of 256 numbers directly takes 256 × 256 = 65,536 small multiplications.</p>
+  </div>
+  <div>
+   <h3>The shortcut: the NTT</h3>
+   <p>The number-theoretic transform (NTT) rewrites a row in a form where multiplying is just 256 one-to-one products, then converts back. It is the whole-number cousin of the fast Fourier transform. OBLIVION already has a working NTT: it multiplies two rows in 1.47 ms instead of 9.65 ms.</p>
+   <p>As an experiment, the folding step was rewired to use that NTT. It gave exactly the same output in 12.0 ms instead of 73.6 ms, about 6 times faster. A whole multiplication would then take about 40 ms. This change is not in the repository yet.</p>
+  </div>
+ </div>
+ <h3>How big things are</h3>
+ <p>One locked message is two rows of 256 numbers, each 51 bits: 3.19 KiB. It carries 256 bytes of data, so locking makes data about 12.8 times bigger. The public key is also 3.19 KiB, and the helper key for multiplication is 12.75 KiB.</p>
+</div></section>
+
+<style>
+.tests{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;background:var(--line);border:2px solid var(--line);margin-top:20px}
+.tests div{background:var(--bg);padding:16px}
+.tests b{display:block;font-size:32px;line-height:1;font-weight:500}
+.tests span{display:block;font-size:14.5px;color:var(--dim);margin-top:8px}
+@media(max-width:900px){.tests{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band alt" id="tests"><div class="in">
+ <p class="kicker">Part 7 · How it was checked</p>
+ <h2>Every locked result is compared with the same sum done in the open</h2>
+ <p class="lead">The rule behind all 22 automated tests: lock the inputs, compute while locked, unlock, and check the answer equals the same calculation done normally. All 22 pass in 8.7 seconds.</p>
+ <div class="tests">
+  <div><b>4</b><span>tests of row arithmetic, including the wrap-around rule, checked by hand</span></div>
+  <div><b>5</b><span>tests of lock, unlock and add, including a thousand additions</span></div>
+  <div><b>3</b><span>tests of multiplication, up to 255 × 255 and full random rows</span></div>
+  <div><b>4</b><span>tests that the fast NTT gives the same answer as the slow way</span></div>
+  <div><b>6</b><span>property tests: wrong key fails, same message locks differently each time, depth 2 works</span></div>
+ </div>
+ <p style="margin-top:20px">The code is about 500 lines of Python with no outside libraries, split into six files: parameters, row arithmetic, random sampling, the scheme itself, the NTT, and encoding. A 99-line JavaScript version runs the add-only part in a browser, which is what the demo at the top of this page uses.</p>
+</div></section>
+
+<style>
+.sec .bar .t i{background:var(--grey)}
+.sec .bar .t i.k{background:var(--ink)}
+.sec .bar .t i.y{background:transparent;border:2px solid var(--ink)}
+.threats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,36px);margin-top:8px}
+.threats h3{margin-top:24px}
+.threats p{font-size:16px}
+@media(max-width:860px){.threats{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band sec" id="security"><div class="in">
+ <p class="kicker">Part 8 · Is it secure?</p>
+ <h2>Not yet: it is a learning project with small settings</h2>
+ <p class="lead">Security is measured in "bits": 128-bit security means breaking it takes about 2<sup>128</sup> steps, far beyond any computer. The standard target is 128 bits.</p>
+ <div class="bars" id="secbars"></div>
+ <p class="note">Estimated with the lattice estimator, the standard tool for this. OBLIVION's figure is an upper bound: the tool does not go below 2<sup>41</sup>, and a simpler model gives about 2<sup>12</sup>.</p>
+ <div class="box"><p><b>Shown in practice.</b> During the research, a standard lattice-reduction attack (LLL) recovered the full secret key of a half-size version (rows of 128, same other settings) in about 6 minutes on one laptop-class CPU core. The full-size run did not finish in the 25 minutes it was given.</p></div>
+ <div class="threats">
+  <div>
+   <h3>The rows are too short</h3>
+   <p>The Homomorphic Encryption Standard's tables start at rows of 1,024, and at that size allow only a 27-bit clock for 128-bit security. OBLIVION uses rows of 256 with a 51-bit clock. Reaching 128 bits with two multiplications needs rows of 4,096 and a clock of about 66 to 106 bits.</p>
+  </div>
+  <div>
+   <h3>The randomness is predictable</h3>
+   <p>OBLIVION uses Python's ordinary random generator, so tests repeat exactly. That generator is not made for secrets: anyone who knows the starting seed can rebuild the secret key, and its internal state can in principle be worked out from enough of its output.</p>
+  </div>
+  <div>
+   <h3>Timing can leak</h3>
+   <p>Python's big numbers take different amounts of time depending on their values. Real libraries have been broken this way: the "RevEAL" attack read Microsoft SEAL's secrets from the power use of a single run, cutting 128-bit security to about 4 bits.</p>
+  </div>
+  <div>
+   <h3>Wrong answers leak too</h3>
+   <p>If someone can see decryptions that went wrong from too much noise, the pattern of mistakes reveals the key. In 2024, researchers broke OpenFHE's BFV this way using one encryption of zero, 44 additions of it to itself, and one decryption. OBLIVION never checks its noise before unlocking.</p>
+  </div>
+  <div>
+   <h3>The server could lie</h3>
+   <p>Encryption hides data; it does not prove the server did the maths honestly. A dishonest server could return any total, and the key holder could not tell.</p>
+  </div>
+  <div>
+   <h3>Post-quantum, once sized right</h3>
+   <p>Ring-LWE is believed safe against quantum computers. Sharing the number 256 with ML-KEM is misleading, though: ML-KEM stacks 2 to 4 rows, so its real size is 512 to 1,024, and it uses a much smaller clock.</p>
+  </div>
+ </div>
+</div></section>
+
+<style>
+.cmp{width:100%;border-collapse:collapse;font-size:15.5px;margin-top:18px}
+.cmp th,.cmp td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--con);vertical-align:top}
+.cmp th{font-weight:700;border-bottom:2px solid var(--line)}
+.cmp tr.me td{font-weight:700}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--con)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--dim);font-weight:400}}
+.diff{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0;max-width:700px}
+.diff div{border:2px solid var(--line);padding:12px;text-align:center}
+.diff b{display:block;font-size:30px;font-weight:500}
+.diff span{font-size:14px;color:var(--dim)}
+@media(max-width:520px){.diff{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band alt" id="privacy"><div class="in">
+ <p class="kicker">Part 9 · Privacy in the real world</p>
+ <h2>Big companies already use this maths, mostly for private lookups</h2>
+ <div class="two">
+  <div>
+   <p><b>Apple</b> uses BFV, the same scheme as OBLIVION, for Live Caller ID Lookup (2024): your phone asks who is calling without Apple learning which number you asked about. It also uses homomorphic encryption for Enhanced Visual Search in Photos.</p>
+   <p><b>Microsoft Edge</b> Password Monitor (2021) checks your saved passwords against about 4 billion leaked ones without Microsoft seeing your passwords.</p>
+  </div>
+  <div>
+   <p>In those systems, each user unlocks only their own answer. OBLIVION flips this around: many users lock values for one key holder, and a server adds them up. Apple lists this kind of private totalling only as a possible future use.</p>
+   <p>Meanwhile, ad-tracking efforts stalled. Mozilla removed its Privacy-Preserving Attribution from Firefox after a 2024 complaint that it was switched on without consent. Google kept third-party cookies in April 2025 and retired most Privacy Sandbox tools in October 2025. The lesson: strong maths still needs consent.</p>
+  </div>
+ </div>
+<figure class="proto">
+<svg viewBox="0 0 760 300" role="img" aria-label="Phones lock their answers, the server adds the locked answers, and only the key holder unlocks the total">
+<defs><marker id="pa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--dim)"/></marker></defs>
+<g fill="none" stroke="var(--dim)" stroke-width="1.6">
+<path d="M646 112V40H112V64" marker-end="url(#pa)"/>
+<path d="M234 94L300 148" marker-end="url(#pa)"/><path d="M234 164H300" marker-end="url(#pa)"/><path d="M234 234L300 180" marker-end="url(#pa)"/>
+<path d="M472 164H554" marker-end="url(#pa)"/>
+</g>
+<text x="380" y="30" text-anchor="middle" font-size="13.5" fill="var(--dim)">1 · The key holder hands everyone an open padlock (the public key)</text>
+<text x="24" y="290" font-size="13.5" fill="var(--dim)">2 · each phone sends only its locked answer</text>
+<rect x="300" y="112" width="172" height="104" rx="10" fill="var(--con)" stroke="var(--ink)" stroke-width="1.5"/>
+<text x="386" y="140" text-anchor="middle" font-weight="700" font-size="15" fill="var(--ink)">Server</text>
+<text x="386" y="162" text-anchor="middle" font-size="13.5" fill="var(--ink)">3 · adds the locked boxes</text>
+<text x="386" y="182" text-anchor="middle" font-size="13.5" fill="var(--ink)">never sees 7, 5 or 9</text>
+<rect x="376" y="196" width="20" height="15" rx="3" fill="var(--ink)"/><path d="M380 197 v-4 a6 6 0 0 1 12 0 v4" fill="none" stroke="var(--ink)" stroke-width="2.4"/>
+<rect x="554" y="112" width="182" height="104" rx="10" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
+<text x="645" y="140" text-anchor="middle" font-weight="700" font-size="15" fill="var(--ink)">Key holder</text>
+<text x="645" y="160" text-anchor="middle" font-size="13.5" fill="var(--dim)">4 · unlocks only the total</text>
+<rect x="590" y="172" width="110" height="32" rx="6" fill="#ffe600"/>
+<text x="645" y="194" text-anchor="middle" font-weight="700" font-size="16" fill="#111">Total 21</text>
+<rect x="24" y="66" width="210" height="56" rx="10" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><text x="40" y="90" font-weight="700" font-size="15" fill="var(--ink)">Phone 1</text><text x="40" y="109" font-size="13.5" fill="var(--dim)">answer 7, locked here</text><rect x="202" y="90" width="20" height="15" rx="3" fill="var(--ink)"/><path d="M206 91 v-4 a6 6 0 0 1 12 0 v4" fill="none" stroke="var(--ink)" stroke-width="2.4"/><rect x="24" y="136" width="210" height="56" rx="10" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><text x="40" y="160" font-weight="700" font-size="15" fill="var(--ink)">Phone 2</text><text x="40" y="179" font-size="13.5" fill="var(--dim)">answer 5, locked here</text><rect x="202" y="160" width="20" height="15" rx="3" fill="var(--ink)"/><path d="M206 161 v-4 a6 6 0 0 1 12 0 v4" fill="none" stroke="var(--ink)" stroke-width="2.4"/><rect x="24" y="206" width="210" height="56" rx="10" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><text x="40" y="230" font-weight="700" font-size="15" fill="var(--ink)">Phone 3</text><text x="40" y="249" font-size="13.5" fill="var(--dim)">answer 9, locked here</text><rect x="202" y="230" width="20" height="15" rx="3" fill="var(--ink)"/><path d="M206 231 v-4 a6 6 0 0 1 12 0 v4" fill="none" stroke="var(--ink)" stroke-width="2.4"/>
+</svg>
+<figcaption>Each answer is locked on its own phone. The server combines locked boxes into one locked total, and only the key holder can open it.</figcaption>
+</figure>
+ <h3>Other ways to get private totals</h3>
+ <div class="scroll"><table class="cmp stack">
+  <thead><tr><th>Approach</th><th>Who must be trusted</th><th>Rejects fake answers?</th><th>Status</th></tr></thead>
+  <tbody>
+   <tr class="me"><td>OBLIVION</td><td>One server and one key holder, who must not team up</td><td>No</td><td>Learning project</td></tr>
+   <tr><td>Prio and DAP (two servers)</td><td>At least one of two servers is honest</td><td>Yes, with built-in proofs</td><td>Internet standard draft 21, December 2026</td></tr>
+   <tr><td>Secure aggregation (masking)</td><td>One server; phones hide values with shared random masks</td><td>No</td><td>Used in federated learning research</td></tr>
+   <tr><td>Local differential privacy</td><td>Nobody: each phone blurs its own answer</td><td>Not needed</td><td>Deployed by Apple; less accurate for small groups</td></tr>
+   <tr><td>Trusted hardware enclaves</td><td>The chip maker</td><td>Possible</td><td>Intel SGX was broken by the Foreshadow attack in 2018</td></tr>
+   <tr><td>Threshold encryption (shared key)</td><td>The key is split among several people</td><td>No</td><td>In libraries like Lattigo; a natural next step for OBLIVION</td></tr>
+  </tbody>
+ </table></div>
+ <h3>Why even a total can leak</h3>
+ <p>Suppose the server reports the total for a class twice: once with everyone, once with one student missing.</p>
+ <div class="diff"><div><b>21</b><span>total of 5 people</span></div><div><b>16</b><span>total of 4 people</span></div><div><b>5</b><span>the missing student's answer</span></div></div>
+ <p>Encryption cannot stop this, because both totals are honest. The fixes are a minimum group size and <b>differential privacy</b>: adding a little calibrated random noise to the total. The US Census Bureau switched to differential privacy for its 2020 census after finding that 2010 tables could be used to rebuild records for 46% of the population.</p>
+ <div class="box"><p><b>In India.</b> The Digital Personal Data Protection Act (2023) and its Rules (November 2025, phased in over 18 months) name encryption as a security safeguard, with penalties of up to ₹250 crore. A server that never sees plain data fits that spirit, though whether locked data still counts as personal data is an open legal question.</p></div>
+</div></section>
+
+<style>
+.libs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,2.5vw,30px);margin-top:20px}
+.libs h4{font-size:18px;margin:0 0 6px}
+.libs p{font-size:15px;color:var(--dim);margin:0}
+@media(max-width:860px){.libs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band" id="compare"><div class="in">
+ <p class="kicker">Part 10 · Compared with professional libraries</p>
+ <h2>Production libraries are hundreds of times faster, and OBLIVION does not try to compete</h2>
+ <div class="libs">
+  <div><h4>Microsoft SEAL</h4><p>C++, BFV, BGV and CKKS. Version 4.7 (October 2026).</p></div>
+  <div><h4>OpenFHE</h4><p>C++, the widest set of schemes, including bootstrapping. Version 1.6.1 (October 2026).</p></div>
+  <div><h4>Lattigo</h4><p>Go, with shared-key (multiparty) support. Version 6.3.0 (December 2026).</p></div>
+  <div><h4>fhe.rs</h4><p>Rust BFV, a natural reference for OBLIVION's planned Rust port.</p></div>
+ </div>
+ <h3>Time to lock one message</h3>
+ <div class="bars" id="cmpbars"></div>
+ <p class="note">Different machines and versions, so read these as rough sizes, not a fair race. OBLIVION's row is 16 times shorter than the others and still slower.</p>
+ <p style="margin-top:16px">General benchmarks put Python about 72 times slower than C. Professional libraries add special number formats and processor tricks on top. Dedicated hardware goes further still: Intel showed a chip called Heracles in February 2026 that ran homomorphic operations 1,074 to 5,547 times faster than a 24-core server processor.</p>
+ <p>OBLIVION's value is that every step is short, readable and measured. It sits between toy tutorials, which often skip multiplication entirely, and production code, which hides the details.</p>
+</div></section>
+
+<style>
+.road{counter-reset:r;list-style:none;padding:0;margin:20px 0 0;display:grid;gap:2px;background:var(--bg);border:2px solid var(--bg)}
+.road li{counter-increment:r;display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;background:var(--ink);padding:14px 16px 14px 0;max-width:none}
+.road li::before{content:counter(r);font-size:28px;font-weight:500;text-align:right;line-height:1.1}
+.road b{display:block;font-size:17.5px}
+.road span{font-size:15.5px;opacity:.8}
+</style>
+<section class="band dark" id="next"><div class="in">
+ <p class="kicker">Part 11 · What comes next</p>
+ <h2>Ten steps from learning project to something deployable</h2>
+ <ol class="road">
+  <li><div><b>Use the fast NTT everywhere</b><span>Already shown to make the slowest step 6 times faster with identical output.</span></div></li>
+  <li><div><b>Move to secure sizes</b><span>Rows of 4,096 and a 66 to 106-bit clock, which needs splitting big numbers across several smaller ones.</span></div></li>
+  <li><div><b>Use a proper secret-grade random generator and constant-time code</b><span>Python's secrets module instead of the ordinary random one.</span></div></li>
+  <li><div><b>Pack 256 answers into one locked box</b><span>Called batching. It needs a prime message clock such as 12,289 or 65,537; 256 cannot do it.</span></div></li>
+  <li><div><b>Track noise and refuse risky unlocks</b><span>Stops the wrong-answer attacks from Part 8.</span></div></li>
+  <li><div><b>Split the key between several people</b><span>Threshold decryption, so no single person can unlock anyone's answer with the server.</span></div></li>
+  <li><div><b>Add privacy noise to totals</b><span>Differential privacy, plus a minimum group size.</span></div></li>
+  <li><div><b>Check that answers are in range</b><span>Small proofs that stop fake or oversized answers.</span></div></li>
+  <li><div><b>Port the fast parts to Rust</b><span>Likely well under 1 ms per multiplication, to be measured.</span></div></li>
+  <li><div><b>Try bootstrapping</b><span>A research stretch that needs everything above first.</span></div></li>
+ </ol>
+</div></section>
+
+<style>
+.gl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(20px,4vw,56px);margin:20px 0 0}
+.gl div{padding:12px 0;border-bottom:1px solid var(--con)}
+.gl dt{font-weight:700}
+.gl dd{margin:4px 0 0;color:var(--dim);font-size:16px}
+.find{width:100%;max-width:420px;height:46px;font:16px "Hanken Grotesk",system-ui,sans-serif;padding:0 12px;border:1px solid var(--grey);background:var(--bg);color:var(--ink)}
+@media(max-width:700px){.gl{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="words"><div class="in">
+ <p class="kicker">Glossary</p>
+ <h2>Every term, in one line</h2>
+ <input class="find" id="find" type="search" placeholder="Search terms" aria-label="Search the glossary">
+ <dl class="gl" id="gl"></dl>
+</div></section>
+
+<style>
+.src ol{padding-left:22px;margin:18px 0 0;columns:2 340px;column-gap:48px}
+.src li{font-size:15px;margin:0 0 10px;break-inside:avoid;color:var(--dim)}
+.src li a{color:var(--ink)}
+</style>
+<section class="band src" id="sources"><div class="in">
+ <h2>Sources</h2>
+ <p class="lead">Measurements come from the OBLIVION code itself (commit d364848, run on 28 December 2026). Everything else on this page comes from these sources.</p>
+ <ol><li><a href="https://github.com/Shriyan2407/OBLIVION">OBLIVION source code</a> on GitHub, commit d364848.</li><li><a href="https://eprint.iacr.org/2012/144">Fan and Vercauteren (2012), Somewhat practical fully homomorphic encryption</a> the BFV scheme.</li><li><a href="https://doi.org/10.1007/978-3-642-32009-5_50">Brakerski (2012), FHE without modulus switching from classical GapSVP</a></li><li><a href="https://doi.org/10.1145/2535925">Lyubashevsky, Peikert and Regev, On ideal lattices and learning with errors over rings</a> Ring-LWE.</li><li><a href="https://doi.org/10.1145/1568318.1568324">Regev, On lattices, learning with errors, random linear codes, and cryptography</a> LWE.</li><li><a href="http://homomorphicencryption.org/wp-content/uploads/2018/11/HomomorphicEncryptionStandardv1.1.pdf">Homomorphic Encryption Security Standard v1.1 (2018)</a> parameter tables.</li><li><a href="https://doi.org/10.62056/anxra69p1">Bossuat et al. (2025), Security guidelines for implementing homomorphic encryption</a></li><li><a href="https://github.com/malb/lattice-estimator">The lattice estimator</a> used for the attack-cost estimates.</li><li><a href="https://doi.org/10.6028/NIST.FIPS.203">NIST FIPS 203, ML-KEM (2024)</a> the post-quantum standard.</li><li><a href="https://swift.org/blog/announcing-swift-homomorphic-encryption/">Apple, Announcing Swift Homomorphic Encryption (2024)</a> Live Caller ID Lookup.</li><li><a href="https://microsoft.com/research/blog/password-monitor-safeguarding-passwords-in-microsoft-edge/">Microsoft Research, Password Monitor in Microsoft Edge (2021)</a></li><li><a href="https://machinelearning.apple.com/research/homomorphic-encryption">Apple Machine Learning Research, Combining machine learning and homomorphic encryption (2024)</a> Enhanced Visual Search.</li><li><a href="https://eprint.iacr.org/2024/127">Cheon et al. (2024), Attacks against the IND-CPA-D security of exact FHE schemes</a> the wrong-answer attack.</li><li><a href="https://ia.cr/2022/204">Aydin et al. (2022), RevEAL: single-trace side-channel leakage of SEAL</a></li><li><a href="https://www.usenix.org/conference/nsdi17/technical-sessions/presentation/corrigan-gibbs">Corrigan-Gibbs and Boneh (2017), Prio</a></li><li><a href="https://datatracker.ietf.org/doc/draft-ietf-ppm-dap/">IETF, Distributed Aggregation Protocol (draft)</a></li><li><a href="https://www.usenix.org/conference/usenixsecurity18/presentation/bulck">Van Bulck et al. (2018), Foreshadow</a> the SGX attack.</li><li><a href="https://support.mozilla.org/en-US/kb/privacy-preserving-attribution">Mozilla Support, Privacy-preserving attribution</a></li><li><a href="https://privacysandbox.google.com/blog/update-on-plans-for-privacy-sandbox-technologies">Google, Update on plans for Privacy Sandbox technologies (October 2025)</a></li><li><a href="https://doi.org/10.1145/773153.773173">Dinur and Nissim (2003), Revealing information while preserving privacy</a> reconstruction attacks.</li><li><a href="https://www2.census.gov/programs-surveys/decennial/2020/program-management/planning-docs/privacy-methods-2020-census.pdf">JASON (2020), report on the 2020 Census</a></li><li><a href="https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf">Press Information Bureau, DPDP Rules, 2025 notified</a></li><li><a href="https://research.sabanciuniv.edu/49756/1/10602991.%C3%96zcan.pdf">Özcan (2023), A GPU library for BFV (SEAL timings)</a></li><li><a href="https://arxiv.org/pdf/2610.08301">Islam et al. (2026), Zeppelin: BFV on microcontrollers</a></li><li><a href="https://doi.org/10.1145/3136014.3136031">Pereira et al. (2017), Energy efficiency across programming languages</a> Python versus C.</li><li><a href="https://spectrum.ieee.org/fhe-intel">Moore (2026), Intel demos chip to compute with encrypted data</a> IEEE Spectrum, Heracles.</li><li><a href="https://github.com/microsoft/SEAL">Microsoft SEAL</a></li><li><a href="https://github.com/openfheorg/openfhe-development">OpenFHE</a></li><li><a href="https://github.com/tuneinsight/lattigo/">Lattigo</a></li><li><a href="https://github.com/tlepoint/fhe.rs">fhe.rs</a></li></ol>
+</div></section>
+
+<style>
+.foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;font-size:15px;border-top:1px solid var(--line)}
+.foot p{margin:0}
+</style>
+<footer class="band foot">
+ <p><b>OBLIVION</b> by Shriyan Bohra, B.Tech CSE, KL University Hyderabad. Numbers measured on 28 December 2026 from commit d364848.</p>
+ <p><a href="https://github.com/Shriyan2407/OBLIVION">Code on GitHub</a></p>
+</footer>
+
+<script>
+/* OBLIVION browser engine: addition-only BFV, from web/oblivion.js in the repository (n = 128). */
+(function (global) {
+  "use strict";
+  const N = 128, Q = 1125899906844161n, T = 256n, DELTA = Q / T;
+  function mod(x, q) { const r = x % q; return r < 0n ? r + q : r; }
+  function makeRng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function randUniform(rng) {
+    const hi = BigInt(Math.floor(rng() * 0x100000000)), lo = BigInt(Math.floor(rng() * 0x100000000));
+    return mod((hi << 32n) | lo, Q);
+  }
+  function polyU(rng) { const p = []; for (let i = 0; i < N; i++) p.push(randUniform(rng)); return p; }
+  function polyT(rng) { const p = []; for (let i = 0; i < N; i++) p.push(mod(BigInt(Math.floor(rng() * 3) - 1), Q)); return p; }
+  function polyE(rng) {
+    const p = [];
+    for (let i = 0; i < N; i++) { let a = 0, b = 0; for (let j = 0; j < 2; j++) { a += rng() < 0.5 ? 0 : 1; b += rng() < 0.5 ? 0 : 1; } p.push(mod(BigInt(a - b), Q)); }
+    return p;
+  }
+  function zero() { return new Array(N).fill(0n); }
+  function add2(a, b) { const p = []; for (let i = 0; i < N; i++) p.push(mod(a[i] + b[i], Q)); return p; }
+  function sub2(a, b) { const p = []; for (let i = 0; i < N; i++) p.push(mod(a[i] - b[i], Q)); return p; }
+  function mul2(a, b) {
+    const prod = new Array(2 * N).fill(0n);
+    for (let i = 0; i < N; i++) { const ai = a[i]; if (ai === 0n) continue; for (let j = 0; j < N; j++) prod[i + j] = mod(prod[i + j] + ai * b[j], Q); }
+    const out = []; for (let i = 0; i < N; i++) out.push(mod(prod[i] - prod[i + N], Q)); return out;
+  }
+  function keygen(rng) { const s = polyT(rng), a = polyU(rng), e = polyE(rng); return { pk: { p0: sub2(zero(), add2(mul2(a, s), e)), p1: a }, sk: { s: s } }; }
+  function encrypt(pk, m, rng) {
+    const u = polyT(rng), e1 = polyE(rng), e2 = polyE(rng);
+    const sc = m.map(x => mod(DELTA * mod(BigInt(x), T), Q));
+    return [add2(add2(mul2(pk.p0, u), e1), sc), add2(mul2(pk.p1, u), e2)];
+  }
+  function decrypt(sk, ct) {
+    const v = add2(ct[0], mul2(ct[1], sk.s)), out = [];
+    for (let i = 0; i < N; i++) out.push(Number(mod((T * v[i] + Q / 2n) / Q, T)));
+    return out;
+  }
+  function add(c1, c2) { return [add2(c1[0], c2[0]), add2(c1[1], c2[1])]; }
+  global.OBLIVION = { N, makeRng, keygen, encrypt, decrypt, add };
+})(window);
+</script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* Live demo */
+  const O = window.OBLIVION;
+  const names = ["Aarav", "Diya", "Kabir", "Mira", "Rohan"];
+  const labels = ["Cups of tea", "Hours online", "Class rating"];
+  const start = [[2, 5, 4], [0, 3, 5], [3, 6, 3], [1, 2, 4], [2, 8, 5]];
+  const hex = ct => ct[0].slice(0, 6).map(x => x.toString(16).padStart(13, "0")).join(" ");
+  let st = 0, keys, rng, cts = [], sum = null, vals = [];
+  function seed() { const a = new Uint32Array(1); try { crypto.getRandomValues(a); } catch (e) { a[0] = Date.now(); } return a[0]; }
+  function drawUsers() {
+    $("users").innerHTML = names.map((n, i) => st === 0
+      ? `<div class="row"><span class="nm">${n}</span>${[0, 1, 2].map(j => `<input id="v-${i}-${j}" type="number" inputmode="numeric" min="0" max="9" value="${start[i][j]}" aria-label="${n}, ${labels[j]}">`).join("")}</div>`
+      : `<div class="row"><span class="nm">${n}</span><span class="lk">${hex(cts[i])}…</span></div>`).join("");
+  }
+  function setTotals(arr, open) {
+    $("tot").className = "total" + (open ? " open" : "");
+    $("tot").innerHTML = labels.map((l, j) => `<div><b>${arr ? arr[j] : "?"}</b><span>${l}</span></div>`).join("");
+  }
+  function reset() {
+    st = 0; cts = []; sum = null;
+    rng = O.makeRng(seed()); keys = O.keygen(rng);
+    drawUsers(); setTotals(null, false);
+    $("srvWho").textContent = "Waiting for locked answers"; $("srv").textContent = "Nothing yet."; $("chk").textContent = "";
+    $("say").textContent = "Five people answer three questions. Change any answer, then lock them.";
+    $("go").textContent = "Lock each answer on its phone"; $("go").disabled = false;
+  }
+  function step() {
+    if (st === 0) {
+      vals = names.map((n, i) => [0, 1, 2].map(j => { const v = parseInt($(`v-${i}-${j}`).value, 10); return Number.isFinite(v) ? Math.max(0, Math.min(9, v)) : 0; }));
+      cts = vals.map(v => O.encrypt(keys.pk, v.concat(new Array(O.N - 3).fill(0)), rng));
+      st = 1; drawUsers();
+      $("srvWho").textContent = "Received 5 locked answers";
+      $("srv").textContent = cts.map((c, i) => names[i] + ": " + hex(c).slice(0, 41) + "…").join("\n");
+      $("say").textContent = "Each phone locked its answers with the public key. The server now holds five scrambled lists and cannot read any of them.";
+      $("go").textContent = "Add them up on the server";
+    } else if (st === 1) {
+      sum = cts.reduce((a, c) => a ? O.add(a, c) : c, null);
+      st = 2;
+      $("srvWho").textContent = "Added: one locked total";
+      $("srv").textContent = hex(sum) + "…";
+      $("say").textContent = "The server added the locked lists without any key. The result is still locked: it is the sum, but nobody on the server can see it.";
+      $("go").textContent = "Unlock only the total";
+    } else if (st === 2) {
+      const d = O.decrypt(keys.sk, sum).slice(0, 3);
+      const truth = [0, 1, 2].map(j => vals.reduce((s, v) => s + v[j], 0) % 256);
+      st = 3; setTotals(d, true);
+      $("chk").textContent = d.every((x, j) => x === truth[j]) ? "Matches the real sum." : "Does not match.";
+      $("say").textContent = "The key holder unlocked the one combined box. They see the three totals, and still not a single person's answer.";
+      $("go").textContent = "Done"; $("go").disabled = true;
+    }
+  }
+  $("go").addEventListener("click", step);
+  $("again").addEventListener("click", reset);
+  reset();
+
+  /* Wrap-around toy */
+  const toy0 = [3, 1, 4, 1];
+  let toy = toy0.slice();
+  function drawToy() { $("toy").innerHTML = toy.map((v, i) => `<span>${v}<small>place ${i + 1}</small></span>`).join(""); }
+  $("shift").addEventListener("click", () => { toy = [-toy[3], toy[0], toy[1], toy[2]]; drawToy(); });
+  $("toyReset").addEventListener("click", () => { toy = toy0.slice(); drawToy(); });
+  drawToy();
+
+  /* Bits inside one number */
+  $("floors").innerHTML = Array.from({ length: 51 }, (_, i) => `<i style="background:${i >= 43 ? "var(--ink)" : i < 6 ? "var(--grey)" : "transparent"}"></i>`).join("");
+
+  /* Rounding slider */
+  const LOG_DELTA = 42;
+  function drawRound() {
+    const b = parseFloat($("nz").value);
+    const frac = 2 ** (b - LOG_DELTA);
+    const shift = Math.round(frac);
+    const read = ((7 + shift) % 256 + 256) % 256;
+    $("mk").style.left = (Math.min(frac, 1) * 100).toFixed(2) + "%";
+    $("nzt").textContent = `Noise: 2^${b.toFixed(1)}, which is ${frac < 0.001 ? "less than 0.1% of" : frac >= 2 ? Math.round(frac).toLocaleString("en-US") + " times" : (frac * 100).toFixed(frac < 0.1 ? 2 : 0) + "% of"} the gap between 7 and 8.`;
+    const ok = read === 7;
+    $("rd").className = "res" + (ok ? "" : " bad");
+    $("rd").textContent = ok ? "Rounds to 7: unlocks correctly." : `Rounds to ${read}: the message is lost.`;
+  }
+  $("nz").addEventListener("input", drawRound);
+  document.querySelectorAll(".presets .btn").forEach(btn => btn.addEventListener("click", () => { $("nz").value = btn.dataset.b; drawRound(); }));
+  drawRound();
+
+  /* Noise meter */
+  const nrows = [
+    { l: "Freshly locked", b: 5.98 }, { l: "After 1,000 additions", b: 11.18 },
+    { l: "After 1 multiplication", b: 21.81 }, { l: "After 2 multiplications", b: 35.73 },
+    { l: "After 3 multiplications", b: 49.0, bad: true }
+  ];
+  $("meter").innerHTML = nrows.map(r => `<div class="mrow"><span>${r.l}</span><div class="track"><div class="fill${r.bad ? " bad" : ""}" style="width:${(r.b / 52 * 100).toFixed(1)}%"></div><div class="lim" style="left:${(41 / 52 * 100).toFixed(1)}%"></div></div><span class="v">2<sup>${r.b.toFixed(1)}</sup><small>${r.bad ? "fails, 0 of 10" : "works, 10 of 10"}</small></span></div>`).join("");
+
+  /* Bar helper */
+  function bars(id, rows, max, unit) {
+    $(id).innerHTML = rows.map(r => `<div class="bar"><span>${esc(r.l)}</span><div class="t"><i class="${r.c || ""}" style="width:${Math.max(r.v / max * 100, 0.6).toFixed(1)}%"></i><span style="left:${Math.min(Math.max(r.v / max * 100, 0.6), 78).toFixed(1)}%">${r.t || r.v + unit}</span></div></div>`).join("");
+  }
+  bars("ops", [
+    { l: "Multiply + fold back", v: 98.53, c: "k" }, { l: "Make the helper key", v: 44.6 },
+    { l: "Lock (encrypt)", v: 18.41 }, { l: "Make keys", v: 12.38 },
+    { l: "Unlock (decrypt)", v: 8.87 }, { l: "Add", v: 0.04 }
+  ], 130, " ms");
+  bars("secbars", [
+    { l: "OBLIVION today (at most)", v: 41, c: "k", t: "≤ 2^41" },
+    { l: "Rows of 1,024, same clock", v: 66.4, t: "2^66" },
+    { l: "The standard target", v: 128, c: "y", t: "2^128" },
+    { l: "Rows of 2,048, same clock", v: 132.3, t: "2^132" },
+    { l: "ML-KEM-512 for comparison", v: 143.8, t: "2^144" }
+  ], 190, "");
+  bars("cmpbars", [
+    { l: "OBLIVION, rows of 256", v: 18.41, c: "k" },
+    { l: "Small microcontroller, rows of 4,096", v: 8.15 },
+    { l: "Microsoft SEAL, rows of 4,096", v: 0.938 }
+  ], 24, " ms");
+
+  /* Glossary */
+  const words = [
+    ["Plaintext", "The readable data before locking."],
+    ["Ciphertext", "The locked data. In OBLIVION, two rows of 256 big numbers."],
+    ["Public key", "The open padlock. Anyone can use it to lock data."],
+    ["Secret key", "The only key that unlocks. A row of 256 numbers, each −1, 0 or 1."],
+    ["Homomorphic encryption", "Encryption you can compute on: adding locked values gives a locked sum."],
+    ["BFV", "The scheme OBLIVION implements, by Brakerski, Fan and Vercauteren (2012). Works on whole numbers."],
+    ["BGV, CKKS, TFHE", "Other homomorphic schemes. CKKS handles decimals approximately; TFHE handles bits and logic gates."],
+    ["Lattice", "A regular grid of points in many dimensions. The hard puzzles behind OBLIVION live on lattices."],
+    ["LWE", "Learning With Errors: find a secret from equations that each have a small mistake."],
+    ["Ring-LWE", "LWE where everything is a row of numbers with the wrap-around rule. Faster and smaller."],
+    ["Polynomial", "In this guide, a row of numbers. OBLIVION's rows have 256 places."],
+    ["Modulus (q and t)", "The size of the clock where numbers wrap around: q is about 2^50, t is 256."],
+    ["Δ (delta)", "The scale, q divided by t, about 2^42. It lifts the message above the noise."],
+    ["Noise", "Small random errors mixed in on purpose. They make the lock hard to break, and they grow as you compute."],
+    ["Noise budget", "How much room is left before noise reaches the message. About 35 bits after locking."],
+    ["Relinearization", "Folding a three-row result of a multiplication back into two rows, using a public helper key."],
+    ["Multiplicative depth", "How many multiplications can be chained. OBLIVION's is 2."],
+    ["Leveled scheme", "A scheme that supports a fixed depth, chosen in advance."],
+    ["Bootstrapping", "Refreshing the noise by running the unlock step while still locked. Allows unlimited depth."],
+    ["NTT", "Number-theoretic transform: a fast way to multiply rows, like a whole-number Fourier transform."],
+    ["Batching", "Packing many values into separate slots of one ciphertext and computing on all at once."],
+    ["Threshold decryption", "Splitting the secret key among several people so no one can unlock alone."],
+    ["Differential privacy", "Adding calibrated random noise to a result so no single person's data can be worked out."],
+    ["IND-CPA", "The standard security goal: two locked messages look the same to anyone without the key."],
+    ["IND-CPA-D", "A stronger goal that also covers attackers who see decrypted results, including wrong ones."],
+    ["Side channel", "Leaking secrets through time taken, power used or similar, not through the maths."],
+    ["Lattice estimator", "The standard open-source tool for estimating how hard these lattice puzzles are to break."],
+    ["Post-quantum", "Believed safe even against future quantum computers."],
+    ["Private aggregation", "Computing a total over many people's data without seeing anyone's individual values."]
+  ];
+  function drawWords() {
+    const q = $("find").value.trim().toLowerCase();
+    const list = words.filter(w => !q || (w[0] + " " + w[1]).toLowerCase().includes(q));
+    $("gl").innerHTML = list.length ? list.map(w => `<div><dt>${esc(w[0])}</dt><dd>${esc(w[1])}</dd></div>`).join("") : `<div><dt>No match</dt><dd>Try another word.</dd></div>`;
+  }
+  $("find").addEventListener("input", drawWords);
+  drawWords();
+}
+</script>
+</body>
+</html>
